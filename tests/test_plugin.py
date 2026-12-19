@@ -282,3 +282,27 @@ async def test_scheduler_runs_push(plugin):
     )
     await asyncio.wait_for(completed.wait(), timeout=3)
     assert plugin.client.fetch.await_count == 1
+
+
+async def test_size_error_retries_compressed_image(plugin, monkeypatch):
+    event = Event()
+    event.send.side_effect = [RuntimeError("\u4e0a\u4f20\u6587\u4ef6\u5927\u5c0f\u8d85\u8fc7\u9650\u5236"), None]
+    plugin.config["cos_forward_msg"] = False
+    client = object()
+    monkeypatch.setattr(plugin, "get_client", lambda: SimpleNamespace(client=client))
+    compress = AsyncMock(return_value=b"compressed")
+    monkeypatch.setattr("astrbot_plugin_mohoyo_cos.main.download_and_compress", compress)
+    url = "https://example.test/large.jpg"
+    await plugin.send_images(event, [url])
+    compress.assert_awaited_once_with(client, url)
+    assert event.send.await_count == 2
+    retried = event.send.await_args_list[1].args[0].chain[0]
+    assert retried.file == Image.fromBytes(b"compressed").file
+async def test_other_send_error_propagates(plugin, monkeypatch):
+    event = Event(); event.send.side_effect = RuntimeError("other failure")
+    plugin.config["cos_forward_msg"] = False
+    compress = AsyncMock()
+    monkeypatch.setattr("astrbot_plugin_mohoyo_cos.main.download_and_compress", compress)
+    with pytest.raises(RuntimeError, match="other failure"):
+        await plugin.send_images(event, ["https://example.test/large.jpg"])
+    compress.assert_not_awaited()

@@ -16,6 +16,7 @@ from astrbot.api.message_components import Image, Node, Nodes, Plain
 from astrbot.api.star import Context, Star, StarTools
 
 from .mihoyo_cos import HoyoClient, MiyousheError, game_name, image_urls
+from .image_fallback import download_and_compress
 from .utils import Cooldown, parse_count, parse_time
 
 HELP = """米游社图片
@@ -114,7 +115,14 @@ class MihoyoCos(Star):
             for index, image in enumerate(images):
                 if index and self.delay:
                     await asyncio.sleep(self.delay)
-                await event.send(MessageChain([image]))
+                try:
+                    await event.send(MessageChain([image]))
+                except Exception as exc:
+                    if "\u4e0a\u4f20\u6587\u4ef6\u5927\u5c0f\u8d85\u8fc7\u9650\u5236" not in str(exc):
+                        raise
+                    logger.warning("Image upload exceeded the size limit; retrying a compressed copy")
+                    compressed = await download_and_compress(self.get_client().client, urls[index])
+                    await event.send(MessageChain([Image.fromBytes(compressed)]))
 
     async def query(self, event, game, kind="热门", keyword="", count="1"):
         try:
