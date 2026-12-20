@@ -299,7 +299,8 @@ async def test_size_error_retries_compressed_image(plugin, monkeypatch):
     retried = event.send.await_args_list[1].args[0].chain[0]
     assert retried.file == Image.fromBytes(b"compressed").file
 async def test_other_send_error_propagates(plugin, monkeypatch):
-    event = Event(); event.send.side_effect = RuntimeError("other failure")
+    event = Event()
+    event.send.side_effect = RuntimeError("other failure")
     plugin.config["cos_forward_msg"] = False
     compress = AsyncMock()
     monkeypatch.setattr("astrbot_plugin_mohoyo_cos.main.download_and_compress", compress)

@@ -15,8 +15,8 @@ from astrbot.api.event import AstrMessageEvent, MessageChain, filter
 from astrbot.api.message_components import Image, Node, Nodes, Plain
 from astrbot.api.star import Context, Star, StarTools
 
-from .mihoyo_cos import HoyoClient, MiyousheError, game_name, image_urls
 from .image_fallback import download_and_compress
+from .mihoyo_cos import HoyoClient, MiyousheError, game_name, image_urls
 from .utils import Cooldown, parse_count, parse_time
 
 HELP = """米游社图片

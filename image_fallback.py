@@ -1,6 +1,7 @@
 """Bounded image fallback for adapters that reject oversized uploads."""
 import asyncio
 from io import BytesIO
+
 from PIL import Image, ImageOps
 
 MAX_SOURCE_BYTES = 64 * 1024 * 1024
