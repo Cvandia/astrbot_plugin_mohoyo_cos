@@ -2,6 +2,12 @@
 
 按版本倒序记录。版本信息参考 [AstrBot 插件市场](https://cloud.astrbot.app/plugin/Cvandia/astrbot_plugin_mohoyo_cos?tab=changelog)，历史变更根据仓库提交整理；历史日期采用对应版本的仓库提交日期。
 
+## 2.0.5 - 2026-12-20
+
+- 支持绝区零 COS 板块查询与订阅，榜单无数据时回退热门。
+- 修复图片过大时的发送回退，支持下载并压缩后重试。
+- 添加 Ruff 与 Python 3.12–3.14 的 GitHub Actions 检查，简化 README。
+
 ## 2.0.3 — 2026-11-02
 
 - 优化 `get_cos_pic` 的 LLM 工具描述，补充自然语言触发场景、参数默认值和调用示例。
