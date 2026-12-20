@@ -21,6 +21,9 @@ from astrbot_plugin_mohoyo_cos.mihoyo_cos import (
         ("月榜", "原神", "getImagePostList", "list", {"type": "3"}),
         ("精品", "崩坏3", "forumGoodPostFullList", "posts", {"gids": "1"}),
         ("搜索", "星穹铁道", "searchPosts", "posts", {"keyword": "甘雨", "size": "20"}),
+        ("搜索", "绝区零", "searchPosts", "posts", {"keyword": "甘雨", "size": "20", "forum_id": "65", "gids": "8"}),
+        ("日榜", "绝区零", "getImagePostList", "list", {"forum_id": "65", "gids": "8", "type": "1"}),
+        ("热门", "绝区零", "getForumPostList", "list", {"forum_id": "65", "is_hot": "true"}),
     ],
 )
 async def test_endpoints(kind, game, endpoint, key, extra):
@@ -163,12 +166,19 @@ async def test_invalid_images(images):
         await client.close()
 
 
-@pytest.mark.parametrize(("game", "gids"), [("崩坏3", "1"), ("绝区零", "8"), ("崩坏2", "3")])
-async def test_search_without_cos_forum(game, gids):
+@pytest.mark.parametrize(
+    ("game", "gids", "keyword", "forum_id"),
+    [
+        ("崩坏3", "1", "角色cos", None),
+        ("绝区零", "8", "角色", "65"),
+        ("崩坏2", "3", "角色cos", None),
+    ]
+)
+async def test_search_forum_and_keyword(game, gids, keyword, forum_id):
     def respond(request):
         assert request.url.params["gids"] == gids
-        assert request.url.params["keyword"] == "角色cos"
-        assert "forum_id" not in request.url.params
+        assert request.url.params.get("forum_id") == forum_id
+        assert request.url.params["keyword"] == keyword
         return httpx.Response(200, json={"retcode": 0, "data": {"posts": []}})
 
     client = HoyoClient(transport=httpx.MockTransport(respond))

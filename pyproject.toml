@@ -2,6 +2,10 @@
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = [".."]
+# AstrBot imports audioop; remove this filter when upstream migrates.
+filterwarnings = [
+    "ignore:'audioop' is deprecated and slated for removal in Python 3[.]13:DeprecationWarning:astrbot[.]core[.]utils[.]tencent_record_helper$",
+]
 
 [tool.ruff]
 line-length = 100

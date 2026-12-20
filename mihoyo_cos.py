@@ -79,7 +79,7 @@ class HoyoClient:
                 "size": page_size,
                 "keyword": keyword,
             }
-            if game in {"原神", "大别野", "星穹铁道"}:
+            if game in {"原神", "大别野", "星穹铁道", "绝区零"}:
                 params["forum_id"] = info.forum_id
             else:
                 # Preserve upstream support for games without a dedicated cos forum.

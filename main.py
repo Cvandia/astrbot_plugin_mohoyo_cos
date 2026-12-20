@@ -30,7 +30,7 @@ HELP = """米游社图片
 游戏：原神、崩坏3、崩坏2、大别野、星穹铁道、绝区零。
 数量支持 3、x3、X3、*3；含空格的搜索词请加引号。
 精品不支持原神、星穹铁道；上游精品接口可能不可用。
-每日推送仅支持原神、大别野，默认时区 Asia/Shanghai。"""
+每日推送支持原神、大别野、星穹铁道和绝区零；后两者日榜无图时改用热门。默认时区 Asia/Shanghai。"""
 QUERY_PATTERN = r"^/?(?:热门|最新|日榜|周榜|月榜|精品|搜索)cos(?:er|图)?(?:\s|$)"
 
 
@@ -69,7 +69,7 @@ class MihoyoCos(Star):
                 if not isinstance(row, dict) or not isinstance(row.get("origin"), str):
                     raise TypeError("订阅记录格式错误")
                 game = game_name(row["game"])
-                if game not in {"原神", "大别野"} or key != self.subscription_key(
+                if game not in {"原神", "大别野", "星穹铁道", "绝区零"} or key != self.subscription_key(
                     row["origin"], game
                 ):
                     raise ValueError("订阅游戏或标识无效")
@@ -124,6 +124,12 @@ class MihoyoCos(Star):
                     compressed = await download_and_compress(self.get_client().client, urls[index])
                     await event.send(MessageChain([Image.fromBytes(compressed)]))
 
+    async def fetch_daily_or_hot(self, game, page_size=20):
+        posts = await self.get_client().fetch(game, "日榜", page_size=page_size)
+        if game in {"星穹铁道", "绝区零"} and not image_urls(posts):
+            return await self.get_client().fetch(game, "热门", page_size=page_size), "热门"
+        return posts, "日榜"
+
     async def query(self, event, game, kind="热门", keyword="", count="1"):
         try:
             game = game_name(game)
@@ -139,12 +145,17 @@ class MihoyoCos(Star):
             return f"冷却中，还剩{remaining}秒"
         try:
             async with self.requests:
-                urls = image_urls(await self.get_client().fetch(game, kind, keyword))
+                if kind == "日榜" and game in {"星穹铁道", "绝区零"}:
+                    posts, source = await self.fetch_daily_or_hot(game)
+                else:
+                    posts, source = await self.get_client().fetch(game, kind, keyword), kind
+                urls = image_urls(posts)
                 if not urls:
                     return "没有找到相关图片"
                 selected = random.sample(urls, min(count, len(urls)))
                 await self.send_images(event, selected)
-                return f"已发送{len(selected)}张{game}图片"
+                notice = "（日榜暂无图片，改用热门）" if kind == "日榜" and source == "热门" else ""
+                return f"已发送{len(selected)}张{game}图片{notice}"
         except (httpx.HTTPError, MiyousheError) as exc:
             logger.warning(f"米游社请求失败：{exc}")
             return "米游社请求失败，请稍后重试"
@@ -281,11 +292,13 @@ class MihoyoCos(Star):
     async def push(self, row):
         try:
             async with self.requests:
-                posts = await self.get_client().fetch(row["game"], "日榜", page_size=5)
+                posts, source = await self.fetch_daily_or_hot(row["game"], page_size=5)
                 urls = image_urls(posts)[: self.maximum]
                 if not urls:
                     return
                 title = f"米游社{row['game']}cos每日榜单\n" + "\n".join(p.title for p in posts)
+                if source == "热门":
+                    title = title.replace("每日榜单", "每日热门（日榜暂无图片）", 1)
                 # Public unified-session API preserves the platform/bot/session identity.
                 await self.context.send_message(row["origin"], MessageChain([Plain(title)]))
                 for url in urls:
@@ -348,8 +361,8 @@ class MihoyoCos(Star):
             if len(args) != (3 if enabled else 2):
                 raise ValueError("用法：/开启每日推送 原神 08:30 或 /关闭每日推送 原神")
             game = game_name(args[1])
-            if game not in {"原神", "大别野"}:
-                raise ValueError("每日推送仅支持原神和大别野")
+            if game not in {"原神", "大别野", "星穹铁道", "绝区零"}:
+                raise ValueError("每日推送支持原神、大别野、星穹铁道和绝区零")
             hour, minute = parse_time(args[2]) if enabled else (0, 0)
             time = f"{hour:02}:{minute:02}"
             await self.update_subscription(event.unified_msg_origin, game, time, enabled)

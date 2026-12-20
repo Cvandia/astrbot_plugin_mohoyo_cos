@@ -306,3 +306,31 @@ async def test_other_send_error_propagates(plugin, monkeypatch):
     with pytest.raises(RuntimeError, match="other failure"):
         await plugin.send_images(event, ["https://example.test/large.jpg"])
     compress.assert_not_awaited()
+
+@pytest.mark.parametrize("game", ["星穹铁道", "绝区零"])
+async def test_daily_fallback_and_rank_recovery(plugin, game):
+    hot = Post("hot", ("https://example.org/hot.jpg",))
+    plugin.client.fetch.side_effect = [[], [hot]]
+    result = await plugin.query(Event(), game, "日榜")
+    assert "改用热门" in result
+    assert [c.args[1] for c in plugin.client.fetch.await_args_list] == ["日榜", "热门"]
+    assert all(c.kwargs["page_size"] == 20 for c in plugin.client.fetch.await_args_list)
+    plugin.client.fetch.reset_mock()
+    plugin.client.fetch.side_effect = [[hot]]
+    result = await plugin.query(Event(), game, "日榜")
+    assert "改用热门" not in result
+    plugin.client.fetch.assert_awaited_once_with(game, "日榜", page_size=20)
+
+@pytest.mark.parametrize("game", ["星穹铁道", "绝区零"])
+async def test_daily_push_and_subscription(plugin, game):
+    await plugin.initialize()
+    event = Event(f"/开启每日推送 {game} 08:30", admin=True)
+    assert "已开启" in (await collect(plugin.subscription(event)))[0]
+    key, row = next(iter(plugin.subscriptions.items()))
+    plugin.client.fetch.side_effect = [[], [Post("hot", ("https://example.org/hot.jpg",))]]
+    await plugin.push(row)
+    assert [c.args[1] for c in plugin.client.fetch.await_args_list] == ["日榜", "热门"]
+    assert "每日热门" in plugin.context.send_message.await_args_list[0].args[1].chain[0].text
+    await plugin.terminate()
+    await plugin.initialize()
+    assert key in plugin.subscriptions
